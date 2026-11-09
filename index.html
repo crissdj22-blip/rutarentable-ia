@@ -1,1 +1,90 @@
 
+
+<div class="card">
+  <h2>Mis vehículos</h2>
+
+  <label for="vehiculo">Tipo de vehículo</label>
+  <select id="vehiculo">
+    <option value="coche">Coche pequeño</option>
+    <option value="suv">Todoterreno / SUV</option>
+    <option value="camper">Autocaravana</option>
+    <option value="furgoneta">Furgoneta</option>
+    <option value="camion">Camión</option>
+  </select>
+
+  <h3>Dimensiones del vehículo</h3>
+
+  <label for="largo">Largo (metros)</label>
+  <input type="number" id="largo"
+         min="0" step="0.01">
+
+  <label for="ancho">Ancho (metros)</label>
+  <input type="number" id="ancho"
+         min="0" step="0.01">
+
+  <label for="alto">Alto (metros)</label>
+  <input type="number" id="alto"
+         min="0" step="0.01">
+
+  <label for="peso">Peso total (kg)</label>
+  <input type="number" id="peso"
+         min="0" step="1">
+
+  <h3>Combustible</h3>
+
+  <label for="combustible">Tipo</label>
+  <select id="combustible">
+    <option value="diesel">Diésel</option>
+    <option value="gasolina">Gasolina</option>
+    <option value="glp">GLP</option>
+  </select>
+
+  <label for="consumo">
+    Consumo medio (L/100 km)
+  </label>
+  <input type="number" id="consumo"
+         min="0" step="0.1">
+
+  <button type="button"
+          onclick="guardarVehiculo()">
+    Guardar vehículo
+  </button>
+
+  <p id="mensajeVehiculo"></p>
+</div>
+
+<script>
+function guardarVehiculo() {
+  const campos = [
+    "largo", "ancho", "alto",
+    "peso", "consumo"
+  ];
+
+  const datos = {};
+
+  for (const campo of campos) {
+    const valor = document.getElementById(campo).value;
+
+    if (valor.trim() === "" ||
+        !Number.isFinite(Number(valor)) ||
+        Number(valor) <= 0) {
+      alert("Introduce un valor válido en " + campo);
+      return;
+    }
+
+    datos[campo] = Number(valor);
+  }
+
+  datos.tipo = document.getElementById("vehiculo").value;
+  datos.combustible =
+    document.getElementById("combustible").value;
+
+  localStorage.setItem(
+    "rutarentable_vehiculo",
+    JSON.stringify(datos)
+  );
+
+  document.getElementById("mensajeVehiculo").textContent =
+    "Vehículo guardado correctamente";
+}
+</script>
