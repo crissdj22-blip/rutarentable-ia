@@ -4,36 +4,62 @@
 <title>RutaRentable IA</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#0f172a;color:#e2e8f0}
-header{padding:14px 16px;background:#14532d}h1{margin:0;font-size:22px}header p{margin:2px 0 0;opacity:.85;font-size:13px}
-.tabs{display:flex;gap:8px;padding:12px 16px 0}
-.tab{flex:1;padding:12px;border:0;border-radius:12px;background:#1e293b;color:#e2e8f0;font-size:16px;font-weight:700}
-.tab.on{background:#16a34a;color:#fff}
-main{padding:12px 16px 24px;max-width:900px;margin:auto}
-.card{background:#1e293b;border-radius:16px;padding:14px;margin-bottom:12px}
-label{display:block;font-size:13px;opacity:.85;margin:10px 0 4px}
-input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:16px}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Arial,sans-serif;background:#eef2f7;color:#0f172a}
+.mapwrap{position:relative}
+#map{height:320px;background:#dbeafe;z-index:0}
+.summary{position:absolute;top:12px;left:12px;right:12px;z-index:500;background:#fff;border-radius:20px;padding:14px 16px;box-shadow:0 8px 28px rgba(15,23,42,.22)}
+.summary .brand{font-size:12px;font-weight:800;color:#15803d;letter-spacing:.04em;text-transform:uppercase}
+.summary h1{margin:2px 0;font-size:23px;line-height:1.15}
+.summary p{margin:0;color:#64748b;font-size:14px;line-height:1.45}
+.summary .free{color:#15803d;font-weight:800}
+main{position:relative;z-index:600;margin-top:-30px;background:#f1f5f9;border-radius:28px 28px 0 0;padding:14px 14px 28px;max-width:900px;margin-left:auto;margin-right:auto;box-shadow:0 -6px 24px rgba(15,23,42,.12)}
+.tabs{display:flex;gap:6px;background:#e2e8f0;border-radius:18px;padding:6px;margin-bottom:12px}
+.tab{flex:1;padding:13px 8px;border:0;border-radius:14px;background:transparent;color:#64748b;font-size:16px;font-weight:700}
+.tab.on{background:#fff;color:#15803d;box-shadow:0 3px 12px rgba(15,23,42,.14)}
+.card{background:#fff;border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 2px 10px rgba(15,23,42,.06)}
+label{display:block;font-size:13px;color:#64748b;margin:12px 0 5px;font-weight:600}
+label:first-child{margin-top:0}
+input,select{width:100%;padding:13px;border-radius:14px;border:1px solid #e2e8f0;background:#f8fafc;color:#0f172a;font-size:16px}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-button.go{width:100%;padding:14px;border:0;border-radius:12px;background:#16a34a;color:#fff;font-size:17px;font-weight:800;margin-top:14px}
-#map{height:340px;border-radius:16px;overflow:hidden;margin-bottom:12px;background:#334155}
-.big{font-size:28px;font-weight:800}.ok{color:#4ade80}.bad{color:#f87171}
-.small{font-size:13px;opacity:.85;line-height:1.5}
+.place{display:flex;gap:10px;align-items:center}
+.dot{width:14px;height:14px;border-radius:50%;border:4px solid #2563eb;background:#fff;flex:none;margin-top:18px}
+.square{width:14px;height:14px;border-radius:3px;background:#dc2626;flex:none;margin-top:18px}
+.place>div{flex:1}
+.swap{float:right;width:44px;height:44px;border-radius:50%;border:1px solid #e2e8f0;background:#fff;color:#2563eb;font-size:19px;box-shadow:0 2px 8px rgba(15,23,42,.10)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+.chip{padding:10px 14px;border-radius:999px;border:1px solid #cbd5e1;background:#fff;color:#334155;font-size:14px;font-weight:600}
+.chip.on{background:#dbeafe;border-color:#2563eb;color:#1d4ed8}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.badge{padding:7px 12px;border-radius:999px;font-size:13px;font-weight:700;background:#dbeafe;color:#1d4ed8}
+.badge.green{background:#dcfce7;color:#15803d}
+button.go{width:100%;padding:15px;border:0;border-radius:16px;background:#16a34a;color:#fff;font-size:17px;font-weight:800;margin-top:16px;box-shadow:0 6px 16px rgba(22,163,74,.30)}
+.big{font-size:27px;font-weight:800}.ok{color:#15803d}.bad{color:#dc2626}
+.small{font-size:13px;color:#64748b;line-height:1.55}
 .hide{display:none}
-.station{display:block;width:100%;text-align:left;padding:11px 12px;margin:8px 0;border:1px solid #334155;border-radius:12px;background:#0f172a;color:#e2e8f0;font-size:15px}
-.station b{color:#4ade80}.station.on{border-color:#16a34a;background:#14532d}
+.station{display:block;width:100%;text-align:left;padding:12px;margin:8px 0;border:1px solid #e2e8f0;border-radius:14px;background:#f8fafc;color:#0f172a;font-size:15px}
+.station b{color:#15803d}.station.on{border-color:#16a34a;background:#dcfce7}
 </style></head><body>
-<header><h1>🛣️ RutaRentable IA</h1><p>Tu ruta, tu coste y tu beneficio. AP-2 a Barcelona y AP-68 a Logroño: peaje 0 €.</p></header>
-<div class="tabs">
-<button class="tab on" id="tabPersonal" onclick="show('personal')">🚗 Uso personal</button>
-<button class="tab" id="tabPro" onclick="show('pro')">🚚 Profesional</button>
+<div class="mapwrap">
+<div id="map"></div>
+<div class="summary">
+<div class="brand">🛣️ RutaRentable</div>
+<h1 id="sumTitle">Zaragoza → Barcelona</h1>
+<p id="sumSub">AP-2 · autopista a Barcelona · <span class="free">peaje gratis</span></p>
+</div>
 </div>
 <main>
-<div id="map"></div>
+<div class="tabs">
+<button class="tab on" id="tabPersonal" onclick="show('personal')">🚗 Uso personal</button>
+<button class="tab" id="tabPro" onclick="show('pro')">📦 Reparto</button>
+</div>
 
 <section id="personal">
 <div class="card">
-<label>Origen</label><input id="pFrom" value="Zaragoza">
-<label>Destino</label><input id="pTo" value="Barcelona">
+<button class="swap" onclick="swap('p')" title="Intercambiar">⇅</button>
+<div class="place"><span class="dot"></span><div><label>Origen</label><input id="pFrom" value="Zaragoza"></div></div>
+<div class="place"><span class="square"></span><div><label>Destino</label><input id="pTo" value="Barcelona"></div></div>
+<div class="chips" id="pChips"></div>
+<div class="badges" id="pBadges"></div>
 <div class="row">
 <div><label>Coche mixto</label><select id="pFuel" onchange="fuelDefaults('p')">
 <option value="gasolina">Gasolina</option><option value="diesel">Diésel / gasoil</option>
@@ -41,7 +67,7 @@ button.go{width:100%;padding:14px;border:0;border-radius:12px;background:#16a34a
 <div><label>Consumo (por 100 km)</label><input id="pCons" type="number" step="0.1" value="6.5"></div>
 </div>
 <div class="row">
-<div><label>Precio (€/litro o €/kWh)</label><input id="pPrice" type="number" step="0.01" value="1.65"></div>
+<div><label>Precio (€/litro o €/kWh)</label><input id="pPrice" type="number" step="0.001" value="1.65"></div>
 <div><label>Peajes (€)</label><input id="pToll" type="number" step="0.01" value="0"></div>
 </div>
 <button class="go" onclick="calc('p')">Calcular ruta y coste</button>
@@ -53,8 +79,11 @@ button.go{width:100%;padding:14px;border:0;border-radius:12px;background:#16a34a
 
 <section id="pro" class="hide">
 <div class="card">
-<label>Origen / base</label><input id="rFrom" value="Zaragoza">
-<label>Destino / última parada</label><input id="rTo" value="Logroño">
+<button class="swap" onclick="swap('r')" title="Intercambiar">⇅</button>
+<div class="place"><span class="dot"></span><div><label>Origen / base</label><input id="rFrom" value="Zaragoza"></div></div>
+<div class="place"><span class="square"></span><div><label>Destino / última parada</label><input id="rTo" value="Logroño"></div></div>
+<div class="chips" id="rChips"></div>
+<div class="badges" id="rBadges"></div>
 <div class="row">
 <div><label>Vehículo</label><select id="rVehicle" onchange="vehicleDefaults()">
 <option value="furgoneta">Furgoneta</option><option value="camion">Camión</option>
@@ -65,7 +94,7 @@ button.go{width:100%;padding:14px;border:0;border-radius:12px;background:#16a34a
 </div>
 <div class="row">
 <div><label>Consumo (por 100 km)</label><input id="rCons" type="number" step="0.1" value="9"></div>
-<div><label>Precio (€/litro o €/kWh)</label><input id="rPrice" type="number" step="0.01" value="1.55"></div>
+<div><label>Precio (€/litro o €/kWh)</label><input id="rPrice" type="number" step="0.001" value="1.55"></div>
 </div>
 <div class="row">
 <div><label>Te pagan por la ruta (€)</label><input id="rPay" type="number" step="1" value="180"></div>
@@ -86,8 +115,35 @@ button.go{width:100%;padding:14px;border:0;border-radius:12px;background:#16a34a
 <script>
 const map=L.map('map').setView([41.65,-0.89],7);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
-let line=null,marks=[];
+let line=null,marks=[],current='p';
+const routes=[
+ ['Zaragoza','Barcelona','Zaragoza → Barcelona · AP-2 gratis','AP-2 · autopista a Barcelona'],
+ ['Zaragoza','Logroño','Zaragoza → Logroño · AP-68 gratis','AP-68 · autopista a Logroño'],
+ ['Zaragoza','Bilbao','Zaragoza → Bilbao','AP-68 · peaje en Álava y Bizkaia'],
+ ['Zaragoza','Madrid','Zaragoza → Madrid','A-2 · autovía a Madrid'],
+ ['Zaragoza','Huesca','Zaragoza → Huesca','A-23 · autovía a Huesca']
+];
+function buildChips(p){
+ document.getElementById(p+'Chips').innerHTML=routes.map((r,i)=>
+  '<button class="chip" onclick="chip(\''+p+'\','+i+',this)">'+r[2]+'</button>').join('');
+}
+buildChips('p');buildChips('r');
+function chip(p,i,btn){
+ const r=routes[i];
+ document.getElementById(p+'From').value=r[0];
+ document.getElementById(p+'To').value=r[1];
+ btn.parentNode.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));
+ btn.classList.add('on');
+ document.getElementById('sumTitle').textContent=r[0]+' → '+r[1];
+ document.getElementById('sumSub').innerHTML=r[3]+(r[2].includes('gratis')?' · <span class="free">peaje gratis</span>':'');
+ calc(p);
+}
+function swap(p){
+ const a=document.getElementById(p+'From'),b=document.getElementById(p+'To');
+ [a.value,b.value]=[b.value,a.value];
+}
 function show(s){
+ current=s==='personal'?'p':'r';
  document.getElementById('personal').classList.toggle('hide',s!=='personal');
  document.getElementById('pro').classList.toggle('hide',s!=='pro');
  document.getElementById('tabPersonal').classList.toggle('on',s==='personal');
@@ -164,6 +220,11 @@ function render(p){
  const toll=parseFloat(document.getElementById(p+'Toll').value)||0;
  const fuelCost=st.km/100*cons*price;
  const h=Math.floor(st.min/60), m=st.min%60;
+ document.getElementById('sumTitle').textContent=document.getElementById(p+'From').value+' → '+document.getElementById(p+'To').value;
+ document.getElementById('sumSub').innerHTML=st.km.toFixed(0)+' km · '+h+' h '+m+' min'+(toll===0?' · <span class="free">peaje gratis</span>':' · peajes '+toll.toFixed(2)+' €');
+ document.getElementById(p+'Badges').innerHTML=
+  (toll===0?'<span class="badge green">Peaje 0 € · gratis</span>':'<span class="badge">Peajes '+toll.toFixed(2)+' €</span>')
+  +'<span class="badge">'+st.km.toFixed(0)+' km · '+h+' h '+m+' min aprox.</span>';
  let html='<div class="big">'+st.km.toFixed(0)+' km · '+h+' h '+m+' min</div>'
   +'<p class="small">Combustible/carga: <b>'+fuelCost.toFixed(2)+' €</b> a '+price.toFixed(3)+' € · Peajes: <b>'+toll.toFixed(2)+' €</b></p>';
  if(p==='p'){
@@ -190,8 +251,8 @@ async function calc(p){
   const route=d.routes[0];
   lastCalc[p]={km:route.distance/1000,min:Math.round(route.duration/60)};
   if(line)map.removeLayer(line); marks.forEach(m=>map.removeLayer(m)); marks=[];
-  line=L.geoJSON(route.geometry,{style:{color:'#16a34a',weight:6}}).addTo(map);
-  map.fitBounds(line.getBounds(),{padding:[30,30]});
+  line=L.geoJSON(route.geometry,{style:{color:'#2563eb',weight:6}}).addTo(map);
+  map.fitBounds(line.getBounds(),{padding:[40,40]});
   marks.push(L.marker(a).addTo(map),L.marker(b).addTo(map));
   const fuel=document.getElementById(p+'Fuel').value;
   if(fuel==='enchufable'){
@@ -207,4 +268,5 @@ async function calc(p){
   render(p);
  }catch(e){out.innerHTML='<span class="bad">No se pudo calcular: '+esc(e.message)+'</span>'}
 }
+calc('p');
 </script></body></html>
