@@ -19,6 +19,8 @@ button.go{width:100%;padding:14px;border:0;border-radius:12px;background:#16a34a
 .big{font-size:28px;font-weight:800}.ok{color:#4ade80}.bad{color:#f87171}
 .small{font-size:13px;opacity:.85;line-height:1.5}
 .hide{display:none}
+.station{display:block;width:100%;text-align:left;padding:11px 12px;margin:8px 0;border:1px solid #334155;border-radius:12px;background:#0f172a;color:#e2e8f0;font-size:15px}
+.station b{color:#4ade80}.station.on{border-color:#16a34a;background:#14532d}
 </style></head><body>
 <header><h1>🛣️ RutaRentable IA</h1><p>Tu ruta, tu coste y tu beneficio. AP-2 a Barcelona y AP-68 a Logroño: peaje 0 €.</p></header>
 <div class="tabs">
@@ -43,8 +45,9 @@ button.go{width:100%;padding:14px;border:0;border-radius:12px;background:#16a34a
 <div><label>Peajes (€)</label><input id="pToll" type="number" step="0.01" value="0"></div>
 </div>
 <button class="go" onclick="calc('p')">Calcular ruta y coste</button>
-<p class="small">Al calcular verás gasolineras o cargadores cerca de la ruta en el mapa.</p>
+<p class="small">Al calcular verás gasolineras con precio en directo cerca de la ruta. Toca una para usar su precio.</p>
 </div>
+<div class="card" id="pStations"><span class="small">Gasolineras en directo: pulsa calcular.</span></div>
 <div class="card" id="pResult"><span class="small">Pon origen y destino y pulsa calcular.</span></div>
 </section>
 
@@ -73,8 +76,9 @@ button.go{width:100%;padding:14px;border:0;border-radius:12px;background:#16a34a
 <div><label>Paradas de entrega</label><input id="rStops" type="number" step="1" value="12"></div>
 </div>
 <button class="go" onclick="calc('r')">Calcular beneficio</button>
-<p class="small">AP-68 Zaragoza–Logroño y AP-2 Zaragoza–Barcelona: peaje 0 €. Hacia Bilbao sí se paga en Álava y Bizkaia.</p>
+<p class="small">AP-68 Zaragoza–Logroño y AP-2 Zaragoza–Barcelona: peaje 0 €. Hacia Bilbao sí se paga en Álava y Bizkaia. Al calcular verás gasolineras con precio en directo; toca una para usar su precio en el beneficio.</p>
 </div>
+<div class="card" id="rStations"><span class="small">Gasolineras en directo: pulsa calcular.</span></div>
 <div class="card" id="rResult"><span class="small">Pon la ruta y lo que te pagan, y pulsa calcular.</span></div>
 </section>
 </main>
@@ -106,53 +110,101 @@ async function geo(q){
  const d=await r.json(); if(!d.length)throw new Error('No encuentro: '+q);
  return [parseFloat(d[0].lat),parseFloat(d[0].lon)];
 }
-async function stations(lat,lon,fuel){
- const kind=fuel==='enchufable'?'charging_station':'fuel';
- const q='[out:json];node["amenity"="'+kind+'"](around:8000,'+lat+','+lon+');out 12;';
+const liveFuel={gasolina:'gasolina95',diesel:'diesel',glp:'glp'};
+const lastCalc={};
+function esc(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function chargers(lat,lon){
+ const q='[out:json];node["amenity"="charging_station"](around:8000,'+lat+','+lon+');out 12;';
  try{
   const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:q});
   const d=await r.json();
   d.elements.forEach(e=>{
-   const name=(e.tags&&e.tags.name)||(fuel==='enchufable'?'Cargador':'Gasolinera');
-   marks.push(L.marker([e.lat,e.lon]).addTo(map).bindPopup(name));
+   const name=(e.tags&&e.tags.name)||'Cargador';
+   marks.push(L.marker([e.lat,e.lon]).addTo(map).bindPopup(esc(name)));
   });
   return d.elements.length;
  }catch(e){return 0}
 }
+// Precios oficiales del Ministerio, actualizados cada 30 min, servidos por la API pública de davito.es
+async function liveStations(coords,fuel){
+ const code=liveFuel[fuel]; if(!code)return null;
+ const points=[0,0.25,0.5,0.75,1].map(t=>coords[Math.min(coords.length-1,Math.floor(t*(coords.length-1)))]);
+ const found=new Map();
+ await Promise.all(points.map(async c=>{
+  const url='https://davito.es/api/gasolineras/v1/estaciones/cerca?lat='+c[1]+'&lon='+c[0]+'&radio_km=15&combustible='+code+'&orden=precio&limite=6';
+  const r=await fetch(url); if(!r.ok)throw new Error('precios');
+  const d=await r.json();
+  (d.estaciones||[]).forEach(e=>{if(e.precio&&!found.has(e.id))found.set(e.id,e)});
+ }));
+ return [...found.values()].sort((a,b)=>a.precio-b.precio).slice(0,8);
+}
+function renderStations(p,list){
+ const box=document.getElementById(p+'Stations');
+ if(!list||!list.length){
+  box.innerHTML='<span class="small">Sin precios en directo ahora mismo. El precio de arriba sigue siendo editable a mano.</span>';
+  return;
+ }
+ box.innerHTML='<b>⛽ Gasolineras en directo cerca de la ruta</b><p class="small">Precio oficial del Ministerio, actualizado cada 30 minutos. Toca una para usar su precio.</p>'
+  +list.map((e,i)=>'<button class="station'+(i===0?' on':'')+'" data-price="'+e.precio+'" onclick="pickStation(\''+p+'\',this)">'
+   +'<b>'+e.precio.toFixed(3)+' €/l</b> · '+esc(e.rotulo)+' — '+esc(e.municipio)
+   +'<br><span class="small">'+esc(e.direccion)+' · a '+e.distancia_km.toFixed(1)+' km de un punto de la ruta</span></button>').join('');
+ list.forEach(e=>marks.push(L.marker([e.lat,e.lon]).addTo(map)
+  .bindPopup('<b>'+e.precio.toFixed(3)+' €/l</b><br>'+esc(e.rotulo)+' — '+esc(e.municipio))));
+}
+function pickStation(p,btn){
+ document.getElementById(p+'Price').value=btn.dataset.price;
+ btn.parentNode.querySelectorAll('.station').forEach(b=>b.classList.remove('on'));
+ btn.classList.add('on');
+ render(p);
+}
+function render(p){
+ const st=lastCalc[p]; if(!st)return;
+ const cons=parseFloat(document.getElementById(p+'Cons').value)||0;
+ const price=parseFloat(document.getElementById(p+'Price').value)||0;
+ const toll=parseFloat(document.getElementById(p+'Toll').value)||0;
+ const fuelCost=st.km/100*cons*price;
+ const h=Math.floor(st.min/60), m=st.min%60;
+ let html='<div class="big">'+st.km.toFixed(0)+' km · '+h+' h '+m+' min</div>'
+  +'<p class="small">Combustible/carga: <b>'+fuelCost.toFixed(2)+' €</b> a '+price.toFixed(3)+' € · Peajes: <b>'+toll.toFixed(2)+' €</b></p>';
+ if(p==='p'){
+  html+='<div class="big ok">Coste del viaje: '+(fuelCost+toll).toFixed(2)+' €</div>';
+ }else{
+  const pay=parseFloat(document.getElementById('rPay').value)||0;
+  const wear=st.km*(parseFloat(document.getElementById('rWear').value)||0);
+  const profit=pay-fuelCost-toll-wear;
+  const margin=pay>0?(profit/pay*100):0;
+  html+='<p class="small">Te pagan: <b>'+pay.toFixed(2)+' €</b> · Desgaste: <b>'+wear.toFixed(2)+' €</b></p>'
+   +'<div class="big '+(profit>=0?'ok':'bad')+'">Beneficio: '+profit.toFixed(2)+' € ('+margin.toFixed(0)+' %)</div>'
+   +'<p class="small">'+(profit>=0?'✅ La ruta deja dinero.':'⚠️ Ojo: esta ruta pierde dinero.')+'</p>';
+ }
+ document.getElementById(p+'Result').innerHTML=html;
+}
 async function calc(p){
  const out=document.getElementById(p+'Result');
- out.innerHTML='Calculando ruta…';
+ out.innerHTML='Calculando ruta y precios en directo…';
  try{
   const a=await geo(document.getElementById(p+'From').value);
   const b=await geo(document.getElementById(p+'To').value);
   const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a[1]+','+a[0]+';'+b[1]+','+b[0]+'?overview=full&geometries=geojson');
   const d=await r.json(); if(!d.routes||!d.routes.length)throw new Error('Sin ruta');
-  const route=d.routes[0], km=route.distance/1000, min=Math.round(route.duration/60);
+  const route=d.routes[0];
+  lastCalc[p]={km:route.distance/1000,min:Math.round(route.duration/60)};
   if(line)map.removeLayer(line); marks.forEach(m=>map.removeLayer(m)); marks=[];
   line=L.geoJSON(route.geometry,{style:{color:'#16a34a',weight:6}}).addTo(map);
   map.fitBounds(line.getBounds(),{padding:[30,30]});
   marks.push(L.marker(a).addTo(map),L.marker(b).addTo(map));
-  const cons=parseFloat(document.getElementById(p+'Cons').value)||0;
-  const price=parseFloat(document.getElementById(p+'Price').value)||0;
-  const toll=parseFloat(document.getElementById(p+'Toll').value)||0;
-  const fuelCost=km/100*cons*price;
-  const mid=route.geometry.coordinates[Math.floor(route.geometry.coordinates.length/2)];
-  const n=await stations(mid[1],mid[0],document.getElementById(p+'Fuel').value);
-  const h=Math.floor(min/60), m=min%60;
-  let html='<div class="big">'+km.toFixed(0)+' km · '+h+' h '+m+' min</div>'
-   +'<p class="small">Combustible/carga: <b>'+fuelCost.toFixed(2)+' €</b> · Peajes: <b>'+toll.toFixed(2)+' €</b><br>'
-   +'Gasolineras/cargadores marcados en el mapa: <b>'+n+'</b></p>';
-  if(p==='p'){
-   html+='<div class="big ok">Coste del viaje: '+(fuelCost+toll).toFixed(2)+' €</div>';
+  const fuel=document.getElementById(p+'Fuel').value;
+  if(fuel==='enchufable'){
+   const mid=route.geometry.coordinates[Math.floor(route.geometry.coordinates.length/2)];
+   const n=await chargers(mid[1],mid[0]);
+   document.getElementById(p+'Stations').innerHTML='<span class="small">🔌 Cargadores marcados en el mapa: <b>'+n+'</b>. El precio de la carga se pone a mano arriba, porque cada cargador cobra distinto.</span>';
   }else{
-   const pay=parseFloat(document.getElementById('rPay').value)||0;
-   const wear=km*(parseFloat(document.getElementById('rWear').value)||0);
-   const profit=pay-fuelCost-toll-wear;
-   html+='<p class="small">Te pagan: <b>'+pay.toFixed(2)+' €</b> · Desgaste: <b>'+wear.toFixed(2)+' €</b></p>'
-    +'<div class="big '+(profit>=0?'ok':'bad')+'">Beneficio: '+profit.toFixed(2)+' €</div>'
-    +'<p class="small">'+(profit>=0?'✅ La ruta deja dinero.':'⚠️ Ojo: esta ruta pierde dinero.')+'</p>';
+   let list=null;
+   try{list=await liveStations(route.geometry.coordinates,fuel)}catch(e){list=null}
+   renderStations(p,list);
+   if(list&&list.length)document.getElementById(p+'Price').value=list[0].precio;
   }
-  out.innerHTML=html;
- }catch(e){out.innerHTML='<span class="bad">No se pudo calcular: '+e.message+'</span>'}
+  render(p);
+ }catch(e){out.innerHTML='<span class="bad">No se pudo calcular: '+esc(e.message)+'</span>'}
 }
 </script></body></html>
