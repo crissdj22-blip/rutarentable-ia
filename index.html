@@ -1,116 +1,158 @@
-
-<div class="card">
-  </div>
-
-  <label for="vehiculo">Tipo de vehículo</label>
-  <select id="vehiculo">
-    <option value="coche">Coche pequeño</option>
-    <option value="suv">Todoterreno / SUV</option>
-    <option value="camper">Autocaravana</option>
-    <option value="furgoneta">Furgoneta</option>
-    <option value="camion">Camión</option>
-  </select>
-
-  <h3>Dimensiones del vehículo</h3>
-
-  <label for="largo">Largo (metros)</label>
-  <input type="number" id="largo"
-         min="0" step="0.01">
-
-  <label for="ancho">Ancho (metros)</label>
-  <input type="number" id="ancho"
-         min="0" step="0.01">
-
-  <label for="alto">Alto (metros)</label>
-  <input type="number" id="alto"
-         min="0" step="0.01">
-
-  <label for="peso">Peso total (kg)</label>
-  <input type="number" id="peso"
-         min="0" step="1">
-
-  <h3>Combustible</h3>
-
-  <label for="combustible">Tipo</label>
-  <select id="combustible">
-    <option value="diesel">Diésel</option>
-    <option value="gasolina">Gasolina</option>
-    <option value="glp">GLP</option>
-  </select>
-
-  <label for="consumo">
-    Consumo medio (L/100 km)
-  </label>
-  <input type="number" id="consumo"
-         min="0" step="0.1">
-
-  <button type="button"
-          onclick="guardarVehiculo()">
-    Guardar vehículo
-  </button>
-
-  <p id="mensajeVehiculo"></p>
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RutaRentable IA</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:#0f172a;color:#e2e8f0}
+header{padding:14px 16px;background:#14532d}h1{margin:0;font-size:22px}header p{margin:2px 0 0;opacity:.85;font-size:13px}
+.tabs{display:flex;gap:8px;padding:12px 16px 0}
+.tab{flex:1;padding:12px;border:0;border-radius:12px;background:#1e293b;color:#e2e8f0;font-size:16px;font-weight:700}
+.tab.on{background:#16a34a;color:#fff}
+main{padding:12px 16px 24px;max-width:900px;margin:auto}
+.card{background:#1e293b;border-radius:16px;padding:14px;margin-bottom:12px}
+label{display:block;font-size:13px;opacity:.85;margin:10px 0 4px}
+input,select{width:100%;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#fff;font-size:16px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button.go{width:100%;padding:14px;border:0;border-radius:12px;background:#16a34a;color:#fff;font-size:17px;font-weight:800;margin-top:14px}
+#map{height:340px;border-radius:16px;overflow:hidden;margin-bottom:12px;background:#334155}
+.big{font-size:28px;font-weight:800}.ok{color:#4ade80}.bad{color:#f87171}
+.small{font-size:13px;opacity:.85;line-height:1.5}
+.hide{display:none}
+</style></head><body>
+<header><h1>🛣️ RutaRentable IA</h1><p>Tu ruta, tu coste y tu beneficio. AP-2 a Barcelona y AP-68 a Logroño: peaje 0 €.</p></header>
+<div class="tabs">
+<button class="tab on" id="tabPersonal" onclick="show('personal')">🚗 Uso personal</button>
+<button class="tab" id="tabPro" onclick="show('pro')">🚚 Profesional</button>
 </div>
+<main>
+<div id="map"></div>
 
+<section id="personal">
+<div class="card">
+<label>Origen</label><input id="pFrom" value="Zaragoza">
+<label>Destino</label><input id="pTo" value="Barcelona">
+<div class="row">
+<div><label>Coche mixto</label><select id="pFuel" onchange="fuelDefaults('p')">
+<option value="gasolina">Gasolina</option><option value="diesel">Diésel / gasoil</option>
+<option value="glp">GLP</option><option value="enchufable">Enchufable / eléctrico</option></select></div>
+<div><label>Consumo (por 100 km)</label><input id="pCons" type="number" step="0.1" value="6.5"></div>
+</div>
+<div class="row">
+<div><label>Precio (€/litro o €/kWh)</label><input id="pPrice" type="number" step="0.01" value="1.65"></div>
+<div><label>Peajes (€)</label><input id="pToll" type="number" step="0.01" value="0"></div>
+</div>
+<button class="go" onclick="calc('p')">Calcular ruta y coste</button>
+<p class="small">Al calcular verás gasolineras o cargadores cerca de la ruta en el mapa.</p>
+</div>
+<div class="card" id="pResult"><span class="small">Pon origen y destino y pulsa calcular.</span></div>
+</section>
+
+<section id="pro" class="hide">
+<div class="card">
+<label>Origen / base</label><input id="rFrom" value="Zaragoza">
+<label>Destino / última parada</label><input id="rTo" value="Logroño">
+<div class="row">
+<div><label>Vehículo</label><select id="rVehicle" onchange="vehicleDefaults()">
+<option value="furgoneta">Furgoneta</option><option value="camion">Camión</option>
+<option value="rigido">Rígido</option><option value="carrozado">Carrozado</option></select></div>
+<div><label>Combustible</label><select id="rFuel" onchange="fuelDefaults('r')">
+<option value="diesel">Diésel / gasoil</option><option value="gasolina">Gasolina</option>
+<option value="glp">GLP</option><option value="enchufable">Enchufable / eléctrico</option></select></div>
+</div>
+<div class="row">
+<div><label>Consumo (por 100 km)</label><input id="rCons" type="number" step="0.1" value="9"></div>
+<div><label>Precio (€/litro o €/kWh)</label><input id="rPrice" type="number" step="0.01" value="1.55"></div>
+</div>
+<div class="row">
+<div><label>Te pagan por la ruta (€)</label><input id="rPay" type="number" step="1" value="180"></div>
+<div><label>Desgaste (€/km)</label><input id="rWear" type="number" step="0.01" value="0.12"></div>
+</div>
+<div class="row">
+<div><label>Peajes (€)</label><input id="rToll" type="number" step="0.01" value="0"></div>
+<div><label>Paradas de entrega</label><input id="rStops" type="number" step="1" value="12"></div>
+</div>
+<button class="go" onclick="calc('r')">Calcular beneficio</button>
+<p class="small">AP-68 Zaragoza–Logroño y AP-2 Zaragoza–Barcelona: peaje 0 €. Hacia Bilbao sí se paga en Álava y Bizkaia.</p>
+</div>
+<div class="card" id="rResult"><span class="small">Pon la ruta y lo que te pagan, y pulsa calcular.</span></div>
+</section>
+</main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
-function guardarVehiculo() {
-  const campos = [
-    "largo", "ancho", "alto",
-    "peso", "consumo"
-  ];
-
-  const datos = {};
-
-  for (const campo of campos) {
-    const valor = document.getElementById(campo).value;
-
-    if (valor.trim() === "" ||
-        !Number.isFinite(Number(valor)) ||
-        Number(valor) <= 0) {
-      alert("Introduce un valor válido en " + campo);
-      return;
-    }
-
-    datos[campo] = Number(valor);
+const map=L.map('map').setView([41.65,-0.89],7);
+L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+let line=null,marks=[];
+function show(s){
+ document.getElementById('personal').classList.toggle('hide',s!=='personal');
+ document.getElementById('pro').classList.toggle('hide',s!=='pro');
+ document.getElementById('tabPersonal').classList.toggle('on',s==='personal');
+ document.getElementById('tabPro').classList.toggle('on',s==='pro');
+ setTimeout(()=>map.invalidateSize(),50);
+}
+const prices={gasolina:1.65,diesel:1.55,glp:0.95,enchufable:0.35};
+function fuelDefaults(p){
+ const f=document.getElementById(p+'Fuel').value;
+ document.getElementById(p+'Price').value=prices[f];
+ if(p==='p')document.getElementById('pCons').value=f==='enchufable'?16:f==='glp'?8:6.5;
+}
+function vehicleDefaults(){
+ const v=document.getElementById('rVehicle').value;
+ document.getElementById('rCons').value={furgoneta:9,camion:28,rigido:22,carrozado:18}[v];
+ document.getElementById('rWear').value={furgoneta:0.12,camion:0.30,rigido:0.25,carrozado:0.20}[v];
+}
+async function geo(q){
+ const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q+', España'));
+ const d=await r.json(); if(!d.length)throw new Error('No encuentro: '+q);
+ return [parseFloat(d[0].lat),parseFloat(d[0].lon)];
+}
+async function stations(lat,lon,fuel){
+ const kind=fuel==='enchufable'?'charging_station':'fuel';
+ const q='[out:json];node["amenity"="'+kind+'"](around:8000,'+lat+','+lon+');out 12;';
+ try{
+  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:q});
+  const d=await r.json();
+  d.elements.forEach(e=>{
+   const name=(e.tags&&e.tags.name)||(fuel==='enchufable'?'Cargador':'Gasolinera');
+   marks.push(L.marker([e.lat,e.lon]).addTo(map).bindPopup(name));
+  });
+  return d.elements.length;
+ }catch(e){return 0}
+}
+async function calc(p){
+ const out=document.getElementById(p+'Result');
+ out.innerHTML='Calculando ruta…';
+ try{
+  const a=await geo(document.getElementById(p+'From').value);
+  const b=await geo(document.getElementById(p+'To').value);
+  const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+a[1]+','+a[0]+';'+b[1]+','+b[0]+'?overview=full&geometries=geojson');
+  const d=await r.json(); if(!d.routes||!d.routes.length)throw new Error('Sin ruta');
+  const route=d.routes[0], km=route.distance/1000, min=Math.round(route.duration/60);
+  if(line)map.removeLayer(line); marks.forEach(m=>map.removeLayer(m)); marks=[];
+  line=L.geoJSON(route.geometry,{style:{color:'#16a34a',weight:6}}).addTo(map);
+  map.fitBounds(line.getBounds(),{padding:[30,30]});
+  marks.push(L.marker(a).addTo(map),L.marker(b).addTo(map));
+  const cons=parseFloat(document.getElementById(p+'Cons').value)||0;
+  const price=parseFloat(document.getElementById(p+'Price').value)||0;
+  const toll=parseFloat(document.getElementById(p+'Toll').value)||0;
+  const fuelCost=km/100*cons*price;
+  const mid=route.geometry.coordinates[Math.floor(route.geometry.coordinates.length/2)];
+  const n=await stations(mid[1],mid[0],document.getElementById(p+'Fuel').value);
+  const h=Math.floor(min/60), m=min%60;
+  let html='<div class="big">'+km.toFixed(0)+' km · '+h+' h '+m+' min</div>'
+   +'<p class="small">Combustible/carga: <b>'+fuelCost.toFixed(2)+' €</b> · Peajes: <b>'+toll.toFixed(2)+' €</b><br>'
+   +'Gasolineras/cargadores marcados en el mapa: <b>'+n+'</b></p>';
+  if(p==='p'){
+   html+='<div class="big ok">Coste del viaje: '+(fuelCost+toll).toFixed(2)+' €</div>';
+  }else{
+   const pay=parseFloat(document.getElementById('rPay').value)||0;
+   const wear=km*(parseFloat(document.getElementById('rWear').value)||0);
+   const profit=pay-fuelCost-toll-wear;
+   html+='<p class="small">Te pagan: <b>'+pay.toFixed(2)+' €</b> · Desgaste: <b>'+wear.toFixed(2)+' €</b></p>'
+    +'<div class="big '+(profit>=0?'ok':'bad')+'">Beneficio: '+profit.toFixed(2)+' €</div>'
+    +'<p class="small">'+(profit>=0?'✅ La ruta deja dinero.':'⚠️ Ojo: esta ruta pierde dinero.')+'</p>';
   }
-
-  datos.tipo = document.getElementById("vehiculo").value;
-  datos.combustible =
-    document.getElementById("combustible").value;
-
-  localStorage.setItem(
-    "rutarentable_vehiculo",
-    JSON.stringify(datos)
-  );
-
-  document.getElementById("mensajeVehiculo").textContent =
-    "Vehículo guardado correctamente";
+  out.innerHTML=html;
+ }catch(e){out.innerHTML='<span class="bad">No se pudo calcular: '+e.message+'</span>'}
 }
-
-label {
-  display: block;
-  margin-top: 14px;
-  margin-bottom: 6px;
-}
-
-input, select {
-  width: 100%;
-  padding: 12px;
-  box-sizing: border-box;
-  border-radius: 8px;
-  border: 1px solid #475569;
-  background: #0f172a;
-  color: white;
-  font-size: 16px;
-}
-
-button {
-  margin-top: 18px;
-  cursor: pointer;
-}
-
-button:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-</script>
+</script></body></html>
