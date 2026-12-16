@@ -2,6 +2,10 @@
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>RutaRentable IA</title>
+<meta name="theme-color" content="#16a34a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon.svg">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Arial,sans-serif;background:#eef2f7;color:#0f172a}
@@ -269,4 +273,5 @@ async function calc(p){
  }catch(e){out.innerHTML='<span class="bad">No se pudo calcular: '+esc(e.message)+'</span>'}
 }
 calc('p');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
 </script></body></html>

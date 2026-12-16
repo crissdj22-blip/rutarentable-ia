@@ -1,0 +1,1 @@
+{"background_color": "#f1f5f9", "description": "Ruta, gasolineras en directo, coste y beneficio para uso personal y reparto.", "display": "standalone", "icons": [{"purpose": "any", "sizes": "any", "src": "icon.svg", "type": "image/svg+xml"}], "lang": "es", "name": "RutaRentable IA", "scope": ".", "short_name": "RutaRentable", "start_url": ".", "theme_color": "#16a34a"}
